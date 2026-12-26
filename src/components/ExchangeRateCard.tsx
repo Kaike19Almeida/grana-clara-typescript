@@ -10,22 +10,34 @@ export function ExchangeRateCard() {
   const [rates, setRates] = useState<ExchangeRate[] | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
-  const loadRates = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  const loadRates = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError("");
+    }
+
     try {
       setRates(await fetchExchangeRates());
+      setUpdatedAt(new Date());
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Erro inesperado ao buscar a cotação.");
-      setRates(null);
+      if (!silent) {
+        setError(caught instanceof Error ? caught.message : "Erro inesperado ao buscar a cotação.");
+        setRates(null);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void loadRates();
+    const intervalId = window.setInterval(() => {
+      void loadRates(true);
+    }, 60_000);
+
+    return () => window.clearInterval(intervalId);
   }, [loadRates]);
 
   return (
@@ -76,7 +88,9 @@ export function ExchangeRateCard() {
               </span>
             </div>
           ))}
-          <p className="exchange-disclaimer">Valores de referência. Atualizado pela AwesomeAPI.</p>
+          <p className="exchange-disclaimer">
+            Atualizado às {updatedAt?.toLocaleTimeString("pt-BR")} · AwesomeAPI
+          </p>
         </div>
       )}
     </section>
